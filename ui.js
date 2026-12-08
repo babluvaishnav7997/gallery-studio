@@ -144,3 +144,25 @@ export function openViewer({ list, start = 0, getUrl, placeholder, footer }) {
   show();
   return api;
 }
+
+// Sections (folders) in the order YOU created them, then any other folder names found on photos,
+// then loose photos ("Other"). includeEmpty=true also lists sections that have no photos yet.
+export function sectionList(folderRows, photos, includeEmpty = false) {
+  const counts = new Map();
+  photos.forEach((p) => counts.set(p.folder || '', (counts.get(p.folder || '') || 0) + 1));
+  const out = [], seen = new Set();
+  [...folderRows]
+    .sort((a, b) => ((a.position || 0) - (b.position || 0)) || natCmp(a.created_at || '', b.created_at || ''))
+    .forEach((r) => { if (!seen.has(r.name)) { seen.add(r.name); out.push({ name: r.name, count: counts.get(r.name) || 0 }); } });
+  [...counts.keys()].filter((k) => k !== '' && !seen.has(k)).sort(natCmp)
+    .forEach((k) => { seen.add(k); out.push({ name: k, count: counts.get(k) }); });
+  if (counts.get('')) out.push({ name: '', count: counts.get('') });
+  return includeEmpty ? out : out.filter((s) => s.count > 0);
+}
+
+// Photos ordered section by section; inside a section by file name (IMG_2 before IMG_10).
+export function orderPhotos(photos, sections) {
+  const idx = new Map(sections.map((s, i) => [s.name, i]));
+  const at = (p) => (idx.has(p.folder || '') ? idx.get(p.folder || '') : 1e9);
+  return [...photos].sort((a, b) => (at(a) - at(b)) || natCmp(a.name, b.name));
+}

@@ -1,6 +1,6 @@
 // Caches the app's own files so it opens fast and can be installed.
 // It never stores photos or login data. Network first, so updates always appear.
-const CACHE = 'gallery-photographer-v2';
+const CACHE = 'gallery-photographer-v3';
 const SHELL = ['./', 'index.html', 'style.css', 'common.js', 'ui.js', 'config.js', 'admin.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {

@@ -2,7 +2,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 import { SUPABASE_URL, SUPABASE_ANON_KEY, APP_NAME } from './config.js';
 import { el } from './ui.js';
 
-export { el, natCmp, folderOf, folderList, folderLabel, sortPhotos, openViewer } from './ui.js';
+export { el, natCmp, folderOf, folderList, folderLabel, sortPhotos, sectionList, orderPhotos, openViewer } from './ui.js';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 export const $ = (sel, root = document) => root.querySelector(sel);

@@ -1,23 +1,14 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, APP_NAME } from './config.js';
+import { el } from './ui.js';
+
+export { el, natCmp, folderOf, folderList, folderLabel, sortPhotos, openViewer } from './ui.js';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 export const $ = (sel, root = document) => root.querySelector(sel);
 
 // Lets the app be installed on PC / phone / laptop and open faster.
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-
-// Tiny DOM helper. Text is always inserted as text (never HTML), so it is safe.
-export function el(tag, props = {}, ...kids) {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) {
-    if (k === 'class') e.className = v;
-    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
-    else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
-  }
-  for (const kid of kids.flat()) if (kid != null) e.append(kid);
-  return e;
-}
 
 export async function getProfile() {
   const { data: { session } } = await sb.auth.getSession();
@@ -29,11 +20,18 @@ export async function getProfile() {
 // Private files need temporary signed links. Returns { path: url }.
 export async function signedUrls(paths, seconds = 6 * 3600) {
   const map = {};
-  if (!paths.length) return map;
-  const { data, error } = await sb.storage.from('photos').createSignedUrls(paths, seconds);
-  if (error) throw error;
-  data.forEach((d) => { if (d.signedUrl) map[d.path] = d.signedUrl; });
+  for (let i = 0; i < paths.length; i += 100) {
+    const { data, error } = await sb.storage.from('photos').createSignedUrls(paths.slice(i, i + 100), seconds);
+    if (error) throw error;
+    data.forEach((d) => { if (d.signedUrl) map[d.path] = d.signedUrl; });
+  }
   return map;
+}
+
+// One big photo (for the viewer)
+export async function fullUrl(path, seconds = 3600) {
+  const { data } = await sb.storage.from('photos').createSignedUrl(path, seconds);
+  return data ? data.signedUrl : '';
 }
 
 export function renderLogin(root, onSuccess) {
@@ -43,8 +41,13 @@ export function renderLogin(root, onSuccess) {
   const form = el('form', { class: 'login', onsubmit: async (e) => {
     e.preventDefault();
     msg.textContent = '';
-    const { error } = await sb.auth.signInWithPassword({ email: email.value.trim(), password: pass.value });
-    if (error) msg.textContent = error.message; else onSuccess();
+    const { data: login, error } = await sb.auth.signInWithPassword({ email: email.value.trim(), password: pass.value });
+    if (error) { msg.textContent = error.message; return; }
+    // Check the profile right away so a problem is shown on screen instead of silently reloading.
+    const { data: prof, error: pe } = await sb.from('profiles').select('id,role').eq('id', login.user.id).maybeSingle();
+    if (pe) { msg.textContent = 'Login worked but database says: ' + pe.message; await sb.auth.signOut(); return; }
+    if (!prof) { msg.textContent = 'Login worked but your profile row is missing. Run the profile SQL in Supabase.'; await sb.auth.signOut(); return; }
+    onSuccess();
   } }, el('h1', {}, APP_NAME), el('p', { class: 'muted' }, 'Sign in to continue'), email, pass, el('button', { type: 'submit' }, 'Log in'), msg);
   root.replaceChildren(form);
 }
@@ -59,12 +62,9 @@ export function header(profile, extra = []) {
 }
 
 export function toast(text) {
+  let box = document.getElementById('toasts');
+  if (!box) { box = el('div', { id: 'toasts' }); document.body.append(box); }
   const t = el('div', { class: 'toast' }, text);
-  document.body.append(t);
-  setTimeout(() => t.remove(), 3500);
-}
-
-export function openLightbox(url) {
-  const box = el('div', { class: 'lightbox', onclick: () => box.remove() }, el('img', { src: url }));
-  document.body.append(box);
+  box.append(t);
+  setTimeout(() => t.remove(), 4500);
 }
